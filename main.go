@@ -68,7 +68,6 @@ func main() {
 		os.Exit(1)
 	}
 	defer store.Close()
-	store.Clear()
 
 	newOrder := utils.Event[string]{}
 	go kafka.Start(&store, &newOrder)

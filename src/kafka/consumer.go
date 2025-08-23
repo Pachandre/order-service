@@ -23,9 +23,10 @@ func Start(store *db.Store, newOrder *utils.Event[string]) {
 	groupID := env.GetOrPanic("KAFKA_GROUP_ID")
 
 	reader := kafka.NewReader(kafka.ReaderConfig{
-		Brokers: brokers,
-		Topic:   topic,
-		GroupID: groupID,
+		Brokers:     brokers,
+		Topic:       topic,
+		GroupID:     groupID,
+		StartOffset: kafka.FirstOffset,
 	})
 	defer reader.Close()
 
