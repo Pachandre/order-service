@@ -33,6 +33,9 @@
     Rename `.env.example` to `.env` and fill in values:
 
     ```
+    # Service
+    CACHE_SIZE=
+
     # Postgres
 
     DB_HOST=

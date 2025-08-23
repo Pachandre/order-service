@@ -8,7 +8,7 @@ import (
 	_ "github.com/lib/pq"
 )
 
-func Connect() (Store, error) {
+func Connect() (*Store, error) {
 	connString := fmt.Sprintf(
 		"host=%s port=%s user=%s dbname=%s sslmode=disable",
 		env.GetOrPanic("DB_HOST"),
@@ -20,11 +20,15 @@ func Connect() (Store, error) {
 	}
 	db, err := sql.Open("postgres", connString)
 	if err != nil {
-		return Store{}, fmt.Errorf("unable to open the database: %v", err)
+		return &Store{}, fmt.Errorf("unable to open the database: %v", err)
 	}
 	err = db.Ping()
 	if err != nil {
-		return Store{}, fmt.Errorf("error while pinging the database: %v", err)
+		return &Store{}, fmt.Errorf("error while pinging the database: %v", err)
 	}
-	return Store{db}, nil
+	store, err := NewStore(db)
+	if err != nil {
+		return &Store{}, err
+	}
+	return store, nil
 }

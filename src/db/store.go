@@ -4,13 +4,60 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"main/src/env"
 	"main/src/utils"
+	"strconv"
 
 	"github.com/lib/pq"
 )
 
 type Store struct {
-	db *sql.DB
+	db    *sql.DB
+	cache *Cache
+}
+
+func fillCache(s *Store, size int) {
+	rows, err := s.db.Query(`
+	SELECT order_uid
+	FROM orders
+	ORDER BY date_created DESC
+	LIMIT $1
+	`, size)
+	if err != nil {
+		fmt.Printf("Cache | failed to fill cache on startup: \n\t%v\n", err)
+		return
+	}
+	for rows.Next() {
+		var uuid string
+		err := rows.Scan(&uuid)
+		if err != nil {
+			fmt.Printf("Cache | failed to scan order_uid on startup: \n\t%v\n", err)
+			return
+		}
+		order, err := s.Order(uuid)
+		if err != nil {
+			fmt.Printf("Cache | failed to get order %s: \n\t%v\n", uuid, err)
+			return
+		}
+		s.cache.Set(uuid, order)
+	}
+}
+
+func NewStore(db *sql.DB) (*Store, error) {
+	size, err := strconv.Atoi(env.GetOrDefault("CACHE_SIZE", "1000"))
+	if err != nil {
+		return &Store{}, err
+	}
+	cache, err := NewCache(size)
+	if err != nil {
+		return &Store{}, err
+	}
+	store := &Store{
+		db:    db,
+		cache: cache,
+	}
+	fillCache(store, size)
+	return store, nil
 }
 
 func (s *Store) Close() error {
@@ -45,6 +92,9 @@ func (s *Store) Orders() []string {
 }
 
 func (s *Store) Order(orderUID string) (Order, error) {
+	if order, exists := s.cache.Get(orderUID); exists {
+		return order, nil
+	}
 	row := s.db.QueryRow(`
 	SELECT 
 		o.track_number,
@@ -121,6 +171,8 @@ func (s *Store) Order(orderUID string) (Order, error) {
 	if err != nil {
 		return o, fmt.Errorf("failed to scan items (while creating order): %v", err)
 	}
+
+	s.cache.Set(orderUID, o)
 	return o, nil
 }
 
@@ -234,7 +286,7 @@ const (
 	UniqueViolationErr = pq.ErrorCode("23505")
 )
 
-func (s *Store) InsertOrder(o Order) error {
+func (s *Store) insertOrderTransaction(o Order) error {
 	p := &o.Payment
 	d := &o.Delivery
 	its := &o.Items
@@ -367,6 +419,15 @@ func (s *Store) InsertOrder(o Order) error {
 	if err = tx.Commit(); err != nil {
 		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
+	return nil
+}
+
+func (s *Store) InsertOrder(o Order) error {
+	err := s.insertOrderTransaction(o)
+	if err != nil {
+		return err
+	}
+	s.cache.Set(o.OrderUid, o)
 	return nil
 }
 

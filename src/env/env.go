@@ -38,3 +38,11 @@ func GetOrPanic(key string) string {
 	}
 	return value
 }
+
+func GetOrDefault(key string, fallback string) string {
+	value, err := Get(key)
+	if err != nil {
+		return fallback
+	}
+	return value
+}
