@@ -35,7 +35,9 @@
     ```
     # Service
     CACHE_SIZE=
+    ```
 
+    ```
     # Postgres
 
     DB_HOST=
