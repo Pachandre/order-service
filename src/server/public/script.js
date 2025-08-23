@@ -65,16 +65,32 @@ function createInfo(data) {
     const items = Labeled("Позиции", [itemsArray]);
     const container = Labeled("Заказ", [orderObj, payment, delivery, items]);
     container.open = true;
+    infoContainer.innerHTML = "";
     infoContainer.append(container);
 }
-function search() {
+let searchController = null;
+function search(setId, push = true) {
+    if (setId !== undefined)
+        searchInput.value = setId;
+    if (searchController)
+        searchController.abort();
+    searchController = new AbortController();
     searchInput.blur();
     const id = searchInput.value.trim();
-    if (id === "")
+    console.log(id);
+    if (id === "") {
+        if (push)
+            window.history.pushState({}, "", "/");
+        document.title = "Сервис заказов";
+        infoContainer.innerHTML = "";
         return;
-    fetch(`/order/${id}`)
+    }
+    fetch(`/order/${id}`, { signal: searchController.signal })
         .then((res) => res.json())
         .then((json) => {
+        if (push)
+            window.history.pushState({}, "", `/${id}`);
+        document.title = `Заказ ${id} | Сервис заказов`;
         if (json.Ok) {
             infoContainer.classList.toggle("fail", false);
             createInfo(json.Value);
@@ -83,13 +99,18 @@ function search() {
             infoContainer.classList.toggle("fail", true);
             infoContainer.textContent = "Заказ с таким id не найден";
         }
+    })
+        .catch((err) => {
+        if (err instanceof Error && err.name === "AbortError")
+            return;
+        throw err;
     });
 }
 searchForm.addEventListener("submit", (e) => {
     e.preventDefault();
     search();
 });
-searchButton.addEventListener("click", search);
+searchButton.addEventListener("click", () => search());
 setupWebcoket({
     addUuid(value) {
         const option = document.createElement("option");
@@ -97,3 +118,10 @@ setupWebcoket({
         hints.append(option);
     },
 });
+function handleURL() {
+    const id = window.location.pathname.slice(1);
+    console.log(id);
+    search(id, false);
+}
+handleURL();
+window.addEventListener("popstate", handleURL);

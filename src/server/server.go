@@ -60,6 +60,7 @@ func Serve(store *db.Store, newOrder *utils.Event[string]) {
 
 	router.Handle("/ws", ws(store, newOrder))
 	router.HandleFunc("/order/{id}", order(store))
+	router.HandleFunc("/{id}", index)
 	router.HandleFunc("/", index)
 
 	addr := env.GetOrPanic("SITE_ADDR")
