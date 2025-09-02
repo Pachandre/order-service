@@ -15,8 +15,8 @@ func Connect() (*Store, error) {
 		env.GetOrPanic("DB_PORT"),
 		env.GetOrPanic("DB_USER"),
 		env.GetOrPanic("DB_NAME"))
-	if passwrod, err := env.Get("DB_PASSWORD"); err != nil && passwrod != "" {
-		connString += fmt.Sprintf(" password=%s", passwrod)
+	if password, err := env.Get("DB_PASSWORD"); err == nil && password != "" {
+		connString += fmt.Sprintf(" password=%s", password)
 	}
 	db, err := sql.Open("postgres", connString)
 	if err != nil {
